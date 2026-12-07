@@ -33,6 +33,9 @@ export const SIMPLE_API_SUBSCRIBE_FILTERS: string[] = (Object.keys(SIMPLE_API_TY
 /** Retained presence/version marker for the simpleAPI_mqtt.py daemon. */
 export const REVISION_TOPIC = 'openWB/simpleAPI/revision';
 
+/** Whether openWB's user management (broker roles) is active - readable anonymously. */
+export const USER_MANAGEMENT_TOPIC = 'openWB/system/security/user_management_active';
+
 export interface ParsedSimpleApiTopic {
     type: ComponentType;
     id: number;
@@ -72,20 +75,21 @@ export function parseSimpleApiTopic(topic: string): ParsedSimpleApiTopic | undef
 }
 
 export interface ParsedTotalTopic {
-    /** Only pv/chargepoint publish a system-wide total - confirmed live, nothing else does. */
-    type: 'pv' | 'chargepoint';
+    /** pv/chargepoint confirmed live; bat/consumer added for openWB/core#4182, not yet live-verified. */
+    type: 'pv' | 'chargepoint' | 'battery' | 'consumer';
     /** Field path with any `get/` prefix stripped, same convention as ParsedSimpleApiTopic. */
     fieldPath: string;
 }
 
 // "total" takes the place of the numeric id segment SIMPLE_API_TOPIC_PATTERN requires, so the two
-// patterns never collide. Only pv/chargepoint get a true system-wide total - simpleAPI_mqtt.py's
-// total_metrics dict lists only those two types, nothing for battery/counter.
-const TOTAL_TOPIC_PATTERN = /^openWB\/simpleAPI\/(pv|chargepoint)\/total\/(.+)$/;
+// patterns never collide. Chargepoint's total stays flat (no "get/" prefix, mirroring
+// CHARGEPOINT_READ_FIELDS); pv/bat/consumer nest theirs under "get/" - stripGetPrefix handles both
+// uniformly, same as parseSimpleApiTopic's flat-vs-nested chargepoint quirk above.
+const TOTAL_TOPIC_PATTERN = /^openWB\/simpleAPI\/(chargepoint|pv|bat|consumer)\/total\/(.+)$/;
 
 /**
- * Parses a `openWB/simpleAPI/<pv|chargepoint>/total/<fieldPath>` topic - the system-wide sum
- * across all instances of that type, not tied to any single component id.
+ * Parses a `openWB/simpleAPI/<chargepoint|pv|bat|consumer>/total/<fieldPath>` topic - the
+ * system-wide sum across all instances of that type, not tied to any single component id.
  *
  * @param topic - full MQTT topic string
  */
@@ -94,8 +98,11 @@ export function parseTotalTopic(topic: string): ParsedTotalTopic | undefined {
     if (!match) {
         return undefined;
     }
-    const [, type, rawFieldPath] = match;
-    return { type: type as 'pv' | 'chargepoint', fieldPath: stripGetPrefix(rawFieldPath) };
+    const [, segment, rawFieldPath] = match;
+    return {
+        type: segment === 'bat' ? 'battery' : (segment as 'chargepoint' | 'pv' | 'consumer'),
+        fieldPath: stripGetPrefix(rawFieldPath),
+    };
 }
 
 export interface ParsedHomeConsumptionTopic {

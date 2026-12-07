@@ -19,7 +19,7 @@ import {
     mergeDiscovered,
     type ComponentTableRow,
 } from '../../../src/lib/componentTable';
-import { asNumber, asString } from '../nativeUtils';
+import { asBoolean, asNumber, asString } from '../nativeUtils';
 
 /** Display labels for ComponentType - kept distinct from the raw lowercase values, which stay untranslated since they double as the real object-id segment. */
 const TYPE_LABELS: Record<ComponentType, string> = {
@@ -74,9 +74,9 @@ export default class ComponentsTab extends React.Component<ComponentsTabProps, C
         const { native } = this.props;
         const response = await this.props.socket.sendTo(this.props.instanceId, 'probeComponents', {
             host: native.host,
-            mqttPort: asNumber(native.mqttPort, 1883),
-            mqttUsername: native.mqttUsername,
-            mqttPassword: native.mqttPassword,
+            secure: asBoolean(native.secure, false),
+            username: native.username,
+            password: native.password,
         });
         const result = response as { ok: boolean; data?: ComponentIds; error?: string } | undefined;
         this.setState({ probing: false });

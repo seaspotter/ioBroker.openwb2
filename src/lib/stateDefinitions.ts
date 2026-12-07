@@ -37,7 +37,7 @@ export interface WriteFieldDef {
     /** simpleapi.php write parameter name, e.g. "set_chargemode" */
     writeParam: string;
     /** which id field simpleapi.php expects alongside the write param; undefined = global (no id) */
-    idParam?: 'chargepoint_nr';
+    idParam?: 'chargepoint_nr' | 'consumer_nr';
     /** value -> label, for enum-like writable fields (rendered as a dropdown by the admin UI) */
     states?: Record<string, string>;
     min?: number;
@@ -483,6 +483,9 @@ export const COUNTER_READ_FIELDS: ReadFieldDef[] = [
     num('daily_imported', 'dailyImported', 'Energy imported today', 'value.energy', 'Wh'),
     str('fault_str', 'faultStr', 'Fault'),
     num('fault_state', 'faultState', 'Fault state', 'value'),
+    // New in openWB/core#4182 - counter power minus everything below it in the hierarchy (for the
+    // grid counter, the unmeasured part of house consumption). Not yet live-verified.
+    num('local_power', 'localPower', 'Local power (excl. sub-meters)', 'value.power', 'W'),
 ];
 
 export const BATTERY_READ_FIELDS: ReadFieldDef[] = [
@@ -496,6 +499,10 @@ export const BATTERY_READ_FIELDS: ReadFieldDef[] = [
     str('fault_str', 'faultStr', 'Fault'),
     num('fault_state', 'faultState', 'Fault state', 'value'),
     bool('power_limit_controllable', 'powerLimitControllable', 'Power limit controllable'),
+    // New in openWB/core#4182. Not yet live-verified.
+    str('state_str', 'stateStr', 'Battery control state'),
+    num('max_charge_power', 'maxChargePower', 'Maximum charge power', 'value.power', 'W'),
+    num('max_discharge_power', 'maxDischargePower', 'Maximum discharge power', 'value.power', 'W'),
 ];
 
 export const PV_READ_FIELDS: ReadFieldDef[] = [
@@ -529,6 +536,32 @@ export const CHARGEPOINT_TOTAL_READ_FIELDS: ReadFieldDef[] = [
     num('power', 'power', 'Total charging power', 'value.power', 'W'),
     num('imported', 'imported', 'Total energy imported', 'value.energy', 'Wh'),
     num('exported', 'exported', 'Total energy exported', 'value.energy', 'Wh'),
+];
+
+/**
+ * System-wide sum across all batteries - a singleton, not tied to any one battery.<id>. New in
+ * openWB/core#4182 (simpleAPI_mqtt.py's total_metrics previously only listed pv/chargepoint).
+ * Lives under openWB/simpleAPI/bat/total/get/<field>, same nesting as PV's total. Not yet
+ * live-verified against an updated device.
+ */
+export const BATTERY_TOTAL_READ_FIELDS: ReadFieldDef[] = [
+    num('power', 'power', 'Total battery power', 'value.power', 'W'),
+    num('imported', 'imported', 'Total battery energy imported (discharged)', 'value.energy', 'Wh'),
+    num('exported', 'exported', 'Total battery energy exported (charged)', 'value.energy', 'Wh'),
+    num('daily_imported', 'dailyImported', 'Total battery energy imported today', 'value.energy', 'Wh'),
+    num('daily_exported', 'dailyExported', 'Total battery energy exported today', 'value.energy', 'Wh'),
+];
+
+/**
+ * System-wide sum across all consumers - a singleton, not tied to any one consumer.<id>. New in
+ * openWB/core#4182. Lives under openWB/simpleAPI/consumer/total/get/<field>, same nesting as PV's
+ * total. Not yet live-verified against an updated device.
+ */
+export const CONSUMER_TOTAL_READ_FIELDS: ReadFieldDef[] = [
+    num('power', 'power', 'Total consumer power', 'value.power', 'W'),
+    num('imported', 'imported', 'Total consumer energy imported', 'value.energy', 'Wh'),
+    num('exported', 'exported', 'Total consumer energy exported', 'value.energy', 'Wh'),
+    num('daily_imported', 'dailyImported', 'Total consumer energy imported today', 'value.energy', 'Wh'),
 ];
 
 /**
@@ -584,6 +617,14 @@ export const CONSUMER_READ_FIELDS: ReadFieldDef[] = [
     // admin UI shows this as the consumer's assigned meter).
     num('extra_meter', 'linkedCounterId', 'Linked counter ID', 'value'),
     str('usage_chargemode', 'chargeMode', 'Charge mode', 'text', 'usage/chargemode'),
+    // New in openWB/core#4182. Not yet live-verified. "state" from the PR's own field list is the
+    // same underlying topic as the existing charge_state/"Currently active" above, not a new one -
+    // deliberately not duplicated here. "temperatures" (a variable-length sensor list) is left
+    // unimplemented for now; its wire shape can't be guessed and needs live verification first.
+    bool('plug_state', 'plugState', 'Plugged in'),
+    str('rfid', 'rfid', 'Last RFID tag'),
+    str('rfid_timestamp', 'rfidTimestamp', 'Last RFID tag timestamp'),
+    num('set_power', 'setPower', 'Target power', 'value.power', 'W'),
 ];
 
 /**
@@ -610,6 +651,26 @@ export const BATTERY_CONTROL_FIELDS: WriteFieldDef[] = [
         unit: 'W',
         writeParam: 'bat_power_reserve',
         min: 0,
+    },
+];
+
+/**
+ * Consumer control fields, shown under each consumer instance's own control channel
+ * (consumer.<id>.control.*). New in openWB/core#4182 - not yet live-verified against an updated
+ * device. Refused by the backend for consumers openWB does not control (usage types "meter_only",
+ * "self_controlled") - such writes surface as a normal `success: false` error, nothing special to
+ * handle here. The existing read-only consumer.<id>.chargeMode (CONSUMER_READ_FIELDS) already
+ * reflects the live value, so this write field deliberately has no live-echo wiring of its own.
+ */
+export const CONSUMER_CONTROL_FIELDS: WriteFieldDef[] = [
+    {
+        stateId: 'chargeMode',
+        name: translated('Charge mode'),
+        type: 'string',
+        role: 'state',
+        writeParam: 'set_consumer_chargemode',
+        idParam: 'consumer_nr',
+        states: { instant: 'instant', pv: 'pv', eco: 'eco', stop: 'stop', target: 'target' },
     },
 ];
 

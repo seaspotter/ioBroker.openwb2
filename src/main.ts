@@ -17,13 +17,17 @@ import {
     PV_READ_FIELDS,
     PV_TOTAL_READ_FIELDS,
     CHARGEPOINT_TOTAL_READ_FIELDS,
+    BATTERY_TOTAL_READ_FIELDS,
+    CONSUMER_TOTAL_READ_FIELDS,
     HOME_CONSUMPTION_READ_FIELDS,
     CONSUMER_READ_FIELDS,
     BATTERY_CONTROL_FIELDS,
+    CONSUMER_CONTROL_FIELDS,
     commonFromReadField,
     commonFromWriteField,
     scaleEnergyValue,
     type ReadFieldDef,
+    type WriteFieldDef,
     type EnergyUnit,
 } from './lib/stateDefinitions';
 import {
@@ -36,6 +40,7 @@ import {
     type ComponentIds,
 } from './lib/constants';
 import { translated, translatedComponentLabel, COMPONENT_TYPE_NAMES } from './lib/nameTranslations';
+import type { CertPinStore } from './lib/certPinning';
 
 const READ_FIELDS_BY_TYPE: Partial<Record<ComponentType, ReadFieldDef[]>> = {
     chargepoint: CHARGEPOINT_READ_FIELDS,
@@ -45,17 +50,25 @@ const READ_FIELDS_BY_TYPE: Partial<Record<ComponentType, ReadFieldDef[]>> = {
     consumer: CONSUMER_READ_FIELDS,
 };
 
-type TotalType = 'pv' | 'chargepoint';
+type TotalType = 'pv' | 'chargepoint' | 'battery' | 'consumer';
 
 const TOTAL_FIELDS_BY_TYPE: Record<TotalType, ReadFieldDef[]> = {
     pv: PV_TOTAL_READ_FIELDS,
     chargepoint: CHARGEPOINT_TOTAL_READ_FIELDS,
+    battery: BATTERY_TOTAL_READ_FIELDS,
+    consumer: CONSUMER_TOTAL_READ_FIELDS,
+};
+
+const CONTROL_FIELDS_BY_TYPE: Partial<Record<ComponentType, WriteFieldDef[]>> = {
+    chargepoint: CHARGEPOINT_CONTROL_FIELDS,
+    battery: BATTERY_CONTROL_FIELDS,
+    consumer: CONSUMER_CONTROL_FIELDS,
 };
 
 /** Describes how a write to one specific ioBroker state should be sent to simpleapi.php. */
 interface ControlBinding {
     writeParam: string;
-    idParam?: 'chargepoint_nr';
+    idParam?: 'chargepoint_nr' | 'consumer_nr';
     componentId?: number;
     writeTransform?: (value: ioBroker.StateValue) => string | number;
 }
@@ -64,7 +77,12 @@ class Openwb2 extends utils.Adapter {
     private client!: SimpleApiClient;
     private mqttReader!: MqttReader;
     private componentIds: ComponentIds = emptyComponentIds();
-    private totalEnabled: Record<TotalType, boolean> = { pv: false, chargepoint: false };
+    private totalEnabled: Record<TotalType, boolean> = {
+        pv: false,
+        chargepoint: false,
+        battery: false,
+        consumer: false,
+    };
     private readonly controlBindings = new Map<string, ControlBinding>();
     private discoveryTimer: ioBroker.Interval | undefined;
 
@@ -87,11 +105,17 @@ class Openwb2 extends utils.Adapter {
      */
     private async onReady(): Promise<void> {
         await this.setState('info.connection', false, true);
-        this.client = new SimpleApiClient(this.log);
-        this.mqttReader = new MqttReader(this.log);
+        const [httpsCertPin, mqttsCertPin] = await Promise.all([
+            this.makeCertPinStore('info.pinnedHttpsCertFingerprint'),
+            this.makeCertPinStore('info.pinnedMqttsCertFingerprint'),
+        ]);
+        this.client = new SimpleApiClient(this.log, httpsCertPin);
+        this.mqttReader = new MqttReader(this.log, this, mqttsCertPin);
 
         if (!this.config.host) {
             this.log.warn('No openWB host configured - nothing will work until configured in the Connection tab');
+        } else if (!this.config.username && !this.config.secure) {
+            this.warnIfMigratedFromLegacyAuthConfig();
         }
 
         await this.removeLegacyObjects();
@@ -105,11 +129,14 @@ class Openwb2 extends utils.Adapter {
         );
         await this.createComponentObjects(this.componentIds, componentRows);
 
-        // pv/chargepoint totals aren't a discoverable device of their own, so they ride along with
-        // "at least one instance of that type is enabled" instead of getting their own row.
+        // pv/chargepoint/battery/consumer totals aren't a discoverable device of their own, so they
+        // ride along with "at least one instance of that type is enabled" instead of getting their
+        // own row.
         this.totalEnabled = {
             pv: this.componentIds.pv.length > 0,
             chargepoint: this.componentIds.chargepoint.length > 0,
+            battery: this.componentIds.battery.length > 0,
+            consumer: this.componentIds.consumer.length > 0,
         };
         for (const type of Object.keys(this.totalEnabled) as TotalType[]) {
             if (this.totalEnabled[type]) {
@@ -173,24 +200,21 @@ class Openwb2 extends utils.Adapter {
 
     private connectionConfig(): SimpleApiConnectionConfig {
         return {
-            protocol: this.config.protocol,
             host: this.config.host,
-            port: this.config.port,
-            authMethod: this.config.authMethod,
-            token: this.config.token,
+            secure: this.config.secure,
             username: this.config.username,
             password: this.config.password,
             requestTimeoutMs: this.config.requestTimeoutMs,
         };
     }
 
-    /** Shares `this.config.host` with the HTTP side - see adapter-config.d.ts's note on `host`. */
+    /** Shares host/secure/credentials with the HTTP side - see adapter-config.d.ts's note on `secure`. */
     private mqttConnectionConfig(): MqttConnectionConfig {
         return {
             host: this.config.host,
-            port: this.config.mqttPort,
-            username: this.config.mqttUsername,
-            password: this.config.mqttPassword,
+            secure: this.config.secure,
+            username: this.config.username,
+            password: this.config.password,
         };
     }
 
@@ -206,6 +230,25 @@ class Openwb2 extends utils.Adapter {
             return fallback;
         }
         return Math.max(raw, MIN_INTERVAL_MS);
+    }
+
+    /**
+     * Warns when `host` is configured but username/secure look like untouched defaults while the
+     * pre-0.4.0 authMethod/token/mqttUsername/mqttPassword fields are still lingering in native
+     * config - a strong sign this instance was upgraded across the breaking config reshape without
+     * being re-configured, which otherwise fails silently (empty MQTT topics / HTTP 403s) with no
+     * clue pointing at the cause.
+     */
+    private warnIfMigratedFromLegacyAuthConfig(): void {
+        const legacy = this.config as unknown as Record<string, unknown>;
+        if (legacy.authMethod || legacy.token || legacy.mqttUsername || legacy.mqttPassword) {
+            this.log.warn(
+                'This instance was upgraded from a version with separate HTTP/MQTT credentials - ' +
+                    'authMethod/token/mqttUsername/mqttPassword are no longer used. Re-enter an openWB ' +
+                    "user in the Connection tab's username/password fields (and enable Secure if you " +
+                    'used HTTPS/MQTTS before).',
+            );
+        }
     }
 
     /** Deletes objects from the pre-0.1.0 HTTP-polling layout, replaced by MQTT reads in 0.1.0. */
@@ -318,46 +361,27 @@ class Openwb2 extends utils.Adapter {
             });
         }
 
-        if (type === 'chargepoint') {
+        const controlFields = CONTROL_FIELDS_BY_TYPE[type];
+        if (controlFields) {
             await this.extendObjectAsync(`${channelId}.control`, {
                 type: 'channel',
                 common: { name: translated('Control') },
                 native: {},
             });
-            for (const field of CHARGEPOINT_CONTROL_FIELDS) {
+            for (const field of controlFields) {
                 const stateId = `${channelId}.control.${field.stateId}`;
                 await this.extendObjectAsync(stateId, {
                     type: 'state',
                     common: commonFromWriteField(field),
                     native: {},
                 });
+                // componentId is only ever used when the field itself declares an idParam (see
+                // handleControlWrite) - battery's fields declare none, since bat_mode/bat_power_reserve
+                // are genuinely global writes, even though the state lives under one battery's channel.
                 this.controlBindings.set(stateId, {
                     writeParam: field.writeParam,
                     idParam: field.idParam,
                     componentId: id,
-                    writeTransform: field.writeTransform,
-                });
-            }
-        }
-
-        if (type === 'battery') {
-            await this.extendObjectAsync(`${channelId}.control`, {
-                type: 'channel',
-                common: { name: translated('Control') },
-                native: {},
-            });
-            for (const field of BATTERY_CONTROL_FIELDS) {
-                const stateId = `${channelId}.control.${field.stateId}`;
-                await this.extendObjectAsync(stateId, {
-                    type: 'state',
-                    common: commonFromWriteField(field),
-                    native: {},
-                });
-                // No idParam/componentId - bat_mode/bat_power_reserve are genuinely global writes
-                // (see BATTERY_CONTROL_FIELDS' own comment), even though the state lives under this
-                // specific battery id's channel.
-                this.controlBindings.set(stateId, {
-                    writeParam: field.writeParam,
                     writeTransform: field.writeTransform,
                 });
             }
@@ -413,6 +437,26 @@ class Openwb2 extends utils.Adapter {
     }
 
     /**
+     * Builds a synchronous CertPinStore backed by the state `stateId` - see PinningHttpsAgent's
+     * docs. TLS handshake callbacks can't await, so the persisted value is read once upfront here
+     * and cached; set() still writes through to the real state so it survives a restart.
+     *
+     * @param stateId - this instance's object id holding the pin (defined in io-package.json)
+     */
+    private async makeCertPinStore(stateId: string): Promise<{ store: CertPinStore; stateId: string }> {
+        const state = await this.getStateAsync(stateId);
+        let pinned = typeof state?.val === 'string' && state.val ? state.val : undefined;
+        const store: CertPinStore = {
+            get: () => pinned,
+            set: fingerprint => {
+                pinned = fingerprint;
+                void this.setState(stateId, { val: fingerprint, ack: true });
+            },
+        };
+        return { store, stateId };
+    }
+
+    /**
      * Adds newly-observed component IDs to the persisted table (no network call - MqttReader
      * already knows what it's seen). Persisting restarts the adapter, which creates objects for the
      * new rows. Additive only: an ID no longer observed is logged, never removed, since a device
@@ -464,16 +508,16 @@ class Openwb2 extends utils.Adapter {
     private async probeComponents(obj: ioBroker.Message): Promise<SimpleApiResult<ComponentIds>> {
         const cfg = (obj.message ?? {}) as {
             host?: string;
-            mqttPort?: number;
-            mqttUsername?: string;
-            mqttPassword?: string;
+            secure?: boolean;
+            username?: string;
+            password?: string;
         };
         const probed = await probeMqttComponents(
             {
                 host: cfg.host || this.config.host,
-                port: cfg.mqttPort ?? this.config.mqttPort,
-                username: cfg.mqttUsername ?? this.config.mqttUsername,
-                password: cfg.mqttPassword ?? this.config.mqttPassword,
+                secure: cfg.secure ?? this.config.secure,
+                username: cfg.username ?? this.config.username,
+                password: cfg.password ?? this.config.password,
             },
             this,
         );
@@ -550,23 +594,19 @@ class Openwb2 extends utils.Adapter {
      * @param obj - incoming message, `message` holds both the HTTP and MQTT connection fields
      */
     private async handleTestConnection(obj: ioBroker.Message): Promise<void> {
-        const cfg = (obj.message ?? {}) as SimpleApiConnectionConfig & {
-            mqttPort: number;
-            mqttUsername: string;
-            mqttPassword: string;
-        };
+        const cfg = (obj.message ?? {}) as SimpleApiConnectionConfig;
         const mqttCfg: MqttConnectionConfig = {
             host: cfg.host,
-            port: cfg.mqttPort,
-            username: cfg.mqttUsername,
-            password: cfg.mqttPassword,
+            secure: cfg.secure,
+            username: cfg.username,
+            password: cfg.password,
         };
 
         const [http, mqtt] = await Promise.all([
-            // get_lastlivevaluesjson reads one always-retained, ID-independent topic - unlike
-            // get_chargepoint_all, it can't hit a nonexistent-ID mosquitto_sub timeout (~8s on
-            // the real device, confirmed live) just because chargepoint 0 happens not to exist.
-            this.client.read(cfg, { get_lastlivevaluesjson: 1 }),
+            // list_components needs no id and always exists, so unlike get_chargepoint_all it
+            // can't hit a nonexistent-ID timeout just because chargepoint 0 happens not to exist.
+            // Confirmed present on both the current PHP backend and openWB/core#4182's Python one.
+            this.client.read(cfg, { list_components: 1 }),
             testMqttConnection(mqttCfg, this),
         ]);
 

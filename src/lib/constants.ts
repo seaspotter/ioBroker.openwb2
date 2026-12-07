@@ -45,3 +45,9 @@ export const MIN_INTERVAL_MS = 10_000;
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
 export const DEFAULT_DISCOVERY_INTERVAL_MIN = 1440; // 24h
+
+/** openWB's fixed standard ports for each protocol/security combination - never user-configurable. */
+export const HTTP_PORT = 80;
+export const HTTPS_PORT = 443;
+export const MQTT_PORT = 1883;
+export const MQTTS_PORT = 8883;
