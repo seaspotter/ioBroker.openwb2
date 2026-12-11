@@ -1,6 +1,6 @@
-import https from 'https';
-import type { Duplex } from 'stream';
-import type { TLSSocket } from 'tls';
+import https from 'node:https';
+import type { Duplex } from 'node:stream';
+import type { TLSSocket } from 'node:tls';
 import type { MqttClient } from 'mqtt';
 
 /**

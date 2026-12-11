@@ -1,5 +1,5 @@
 import axios, { type AxiosRequestConfig } from 'axios';
-import https from 'https';
+import https from 'node:https';
 import { DEFAULT_REQUEST_TIMEOUT_MS, MAX_TIMER_MS, HTTP_PORT, HTTPS_PORT } from './constants';
 import { PinningHttpsAgent, OPENWB_SECURE_AGENT_OPTIONS, type CertPinStore } from './certPinning';
 
