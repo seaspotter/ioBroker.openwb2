@@ -1,92 +1,92 @@
 {
-    "name": "iobroker.openwb2",
-    "version": "0.4.0",
-    "description": "Reads chargepoints, counters, battery, PV and consumers from an openWB 2 wallbox controller live over MQTT, and lets you control charging via its simpleAPI HTTP interface",
-    "author": {
-        "name": "SeaSpotter",
-        "email": "seatowage@gmail.com"
-    },
-    "contributors": [],
-    "homepage": "https://github.com/seaspotter/ioBroker.openwb2",
-    "license": "MIT",
-    "keywords": [
-        "ioBroker",
-        "openwb",
-        "ev-charging",
-        "wallbox",
-        "simpleapi",
-        "pv"
-    ],
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/seaspotter/ioBroker.openwb2.git"
-    },
-    "engines": {
-        "node": ">= 22"
-    },
-    "dependencies": {
-        "@iobroker/adapter-core": "^3.4.3",
-        "axios": "^1.21.1",
-        "mqtt": "^5.16.1"
-    },
-    "devDependencies": {
-        "@alcalzone/release-script": "^5.2.1",
-        "@alcalzone/release-script-plugin-iobroker": "^5.2.0",
-        "@alcalzone/release-script-plugin-license": "^5.2.2",
-        "@alcalzone/release-script-plugin-manual-review": "^5.2.0",
-        "@emotion/react": "^11.14.0",
-        "@emotion/styled": "^11.14.1",
-        "@iobroker/adapter-dev": "^1.5.0",
-        "@iobroker/dev-server": "^0.8.0",
-        "@iobroker/eslint-config": "^2.3.4",
-        "@iobroker/gui-components": "^10.4.9",
-        "@iobroker/testing": "^6.3.4",
-        "@mui/icons-material": "^9.6.0",
-        "@mui/material": "^9.5.0",
-        "@tsconfig/node22": "^22.0.7",
-        "@types/iobroker": "npm:@iobroker/types@^7.2.3",
-        "@types/node": "~22.20.7",
-        "@types/react": "^19.3.3",
-        "@types/react-dom": "^19.3.0",
-        "react": "^19.3.0",
-        "react-dom": "^19.3.1",
-        "rimraf": "^6.1.4",
-        "source-map-support": "^0.5.21",
-        "ts-node": "^10.9.2",
-        "typescript": "~6.0.3"
-    },
-    "main": "build/main.js",
-    "files": [
-        "admin{,/!(src)/**}/!(tsconfig|tsconfig.*|.eslintrc).{json,json5}",
-        "admin{,/!(src)/**}/*.{html,css,png,svg,jpg,js}",
-        "admin/build/",
-        "build/",
-        "www/",
-        "io-package.json",
-        "LICENSE"
-    ],
-    "scripts": {
-        "prebuild": "rimraf build admin/build",
-        "build": "build-adapter all",
-        "watch": "build-adapter all --watch",
-        "prebuild:ts": "rimraf build",
-        "build:ts": "build-adapter ts",
-        "watch:ts": "build-adapter ts --watch",
-        "prebuild:react": "rimraf admin/build",
-        "build:react": "build-adapter react",
-        "watch:react": "build-adapter react --watch",
-        "test:ts": "mocha --config test/mocharc.custom.json src/**/*.test.ts",
-        "test:package": "mocha test/package --exit",
-        "test:integration": "mocha test/integration --exit",
-        "test": "npm run test:ts && npm run test:package",
-        "check": "tsc --noEmit && tsc --noEmit -p admin/tsconfig.json",
-        "lint": "eslint -c eslint.config.mjs .",
-        "translate": "translate-adapter",
-        "release": "release-script",
-        "dev-server": "dev-server"
-    },
-    "bugs": {
-        "url": "https://github.com/seaspotter/ioBroker.openwb2/issues"
-    },
-    "readmeFilename": "README.md"
+  "name": "iobroker.openwb2",
+  "version": "1.0.0",
+  "description": "Reads chargepoints, counters, battery, PV and consumers from an openWB 2 wallbox controller live over MQTT, and lets you control charging via its simpleAPI HTTP interface",
+  "author": {
+    "name": "SeaSpotter",
+    "email": "seatowage@gmail.com"
+  },
+  "contributors": [],
+  "homepage": "https://github.com/seaspotter/ioBroker.openwb2",
+  "license": "MIT",
+  "keywords": [
+    "ioBroker",
+    "openwb",
+    "ev-charging",
+    "wallbox",
+    "simpleapi",
+    "pv"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seaspotter/ioBroker.openwb2.git"
+  },
+  "engines": {
+    "node": ">= 24"
+  },
+  "dependencies": {
+    "@iobroker/adapter-core": "^3.4.3",
+    "axios": "^1.21.1",
+    "mqtt": "^5.16.1"
+  },
+  "devDependencies": {
+    "@alcalzone/release-script": "^5.2.1",
+    "@alcalzone/release-script-plugin-iobroker": "^5.2.0",
+    "@alcalzone/release-script-plugin-license": "^5.2.2",
+    "@alcalzone/release-script-plugin-manual-review": "^5.2.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@iobroker/adapter-dev": "^1.5.0",
+    "@iobroker/dev-server": "^0.8.0",
+    "@iobroker/eslint-config": "^2.3.4",
+    "@iobroker/gui-components": "^10.4.9",
+    "@iobroker/testing": "^6.3.4",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.5.0",
+    "@tsconfig/node24": "^24.0.6",
+    "@types/iobroker": "npm:@iobroker/types@^8.0.0",
+    "@types/node": "~24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.1",
+    "rimraf": "^6.1.4",
+    "source-map-support": "^0.5.21",
+    "ts-node": "^10.9.2",
+    "typescript": "~6.0.3"
+  },
+  "main": "build/main.js",
+  "files": [
+    "admin{,/!(src)/**}/!(tsconfig|tsconfig.*|.eslintrc).{json,json5}",
+    "admin{,/!(src)/**}/*.{html,css,png,svg,jpg,js}",
+    "admin/build/",
+    "build/",
+    "www/",
+    "io-package.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prebuild": "rimraf build admin/build",
+    "build": "build-adapter all",
+    "watch": "build-adapter all --watch",
+    "prebuild:ts": "rimraf build",
+    "build:ts": "build-adapter ts",
+    "watch:ts": "build-adapter ts --watch",
+    "prebuild:react": "rimraf admin/build",
+    "build:react": "build-adapter react",
+    "watch:react": "build-adapter react --watch",
+    "test:ts": "mocha --config test/mocharc.custom.json src/**/*.test.ts",
+    "test:package": "mocha test/package --exit",
+    "test:integration": "mocha test/integration --exit",
+    "test": "npm run test:ts && npm run test:package",
+    "check": "tsc --noEmit && tsc --noEmit -p admin/tsconfig.json",
+    "lint": "eslint -c eslint.config.mjs .",
+    "translate": "translate-adapter",
+    "release": "release-script",
+    "dev-server": "dev-server"
+  },
+  "bugs": {
+    "url": "https://github.com/seaspotter/ioBroker.openwb2/issues"
+  },
+  "readmeFilename": "README.md"
 }

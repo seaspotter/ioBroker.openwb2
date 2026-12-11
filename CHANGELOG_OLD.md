@@ -47,6 +47,20 @@ the current changelog.
 ### 0.0.1 (2026-09-21)
 
 - (SeaSpotter) initial release
+## 0.3.7 (2026-10-23)
+
+- (SeaSpotter) Fixed mistranslated admin UI strings across all 10 non-English languages -
+  apparent artifacts of context-free, word-by-word auto-translation. Common patterns: `ID` read
+  as an ID card (German "Ausweis", Dutch "Identiteitskaart", Spanish "Identificación", French
+  "Identifiant", Russian "Идентификатор", and a garbled "EU IA" in Portuguese); `Advanced` read as
+  "cutting-edge" instead of "further settings" (German, Russian, Ukrainian, Chinese);
+  `Probe now`/`Probe failed` translated as a literal medical/space probe instead of "search"
+  (Spanish, French, Italian, Dutch, Portuguese, Ukrainian); and a sentence about naming counters,
+  batteries and PV inverters where "name" (the verb) was misread as part of a noun phrase
+  ("name-counters") in Dutch, Russian, Ukrainian and Chinese. Also fixed several button labels
+  using the wrong grammatical mood for their language's UI convention, wrong grammatical gender,
+  and French's `Type` column header mistranslated as "Taper" ("to type on a keyboard").
+
 ## 0.3.6 (2026-10-23)
 
 - (SeaSpotter) Added a minimum 10-second lower bound to the **New-device check interval**

@@ -166,8 +166,7 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 [ioBroker.repositories](https://github.com/ioBroker/ioBroker.repositories#requirements-for-adapter-to-get-added-to-the-latest-repository).
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 1.0.0 (2026-12-11)
 
 - (SeaSpotter) **BREAKING CHANGE:** adapter config was reshaped around openWB/core#4182 (simpleAPI's
   move from PHP to Python). `protocol`/`port`/`mqttPort` are replaced by a single **secure**
@@ -194,11 +193,14 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
   source, not yet confirmed against a live, updated openWB device.
 - (SeaSpotter) Connection tab: replaced the protocol/port/auth-method/token/separate-MQTT-credential
   fields with the single secure switch and username/password pair described above.
+- (SeaSpotter) **BREAKING CHANGE:** dropped Node.js 22 support - this adapter now requires Node.js
+  24 or later, matching ioBroker's current minimum. Also updated to `@iobroker/types` 8.0.0.
 
 <!--
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
 ### 0.4.0 (2026-11-16)
 
 - (SeaSpotter) Code cleanup: removed duplicated logic (shared helpers for building an empty
@@ -228,20 +230,6 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
   now publishes it already in ct/kWh (openWB/core#4195); our adapter's own scaling, which used to
   compensate for openWB previously publishing the raw EUR/Wh value, would otherwise double-convert
   it.
-
-### 0.3.7 (2026-10-23)
-
-- (SeaSpotter) Fixed mistranslated admin UI strings across all 10 non-English languages -
-  apparent artifacts of context-free, word-by-word auto-translation. Common patterns: `ID` read
-  as an ID card (German "Ausweis", Dutch "Identiteitskaart", Spanish "Identificación", French
-  "Identifiant", Russian "Идентификатор", and a garbled "EU IA" in Portuguese); `Advanced` read as
-  "cutting-edge" instead of "further settings" (German, Russian, Ukrainian, Chinese);
-  `Probe now`/`Probe failed` translated as a literal medical/space probe instead of "search"
-  (Spanish, French, Italian, Dutch, Portuguese, Ukrainian); and a sentence about naming counters,
-  batteries and PV inverters where "name" (the verb) was misread as part of a noun phrase
-  ("name-counters") in Dutch, Russian, Ukrainian and Chinese. Also fixed several button labels
-  using the wrong grammatical mood for their language's UI convention, wrong grammatical gender,
-  and French's `Type` column header mistranslated as "Taper" ("to type on a keyboard").
 
 Older versions are listed in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
