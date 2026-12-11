@@ -168,6 +168,8 @@
         "secure": false,
         "username": "",
         "password": "",
+        "token": "",
+        "mqttPassword": "",
         "requestTimeoutMs": 5000,
         "discoveryIntervalMin": 0,
         "componentTable": "[]",
