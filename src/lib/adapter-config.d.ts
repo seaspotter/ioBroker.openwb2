@@ -4,36 +4,24 @@
 declare global {
     namespace ioBroker {
         interface AdapterConfig {
-            /** http or https, for the HTTP (write) side */
-            protocol: 'http' | 'https';
-            /**
-             * hostname or IP address of the openWB device - shared by both the HTTP (write) side
-             * and the MQTT (read) side, since it's the same device in every real setup verified so
-             * far. simpleapi.php's own path is a fixed, hardcoded constant (see
-             * SIMPLE_API_BASE_PATH in simpleApiClient.ts) - not user-configurable, since it's part
-             * of openWB's own install layout, not something that varies per install.
-             */
+            /** hostname or IP address of the openWB device - shared by the HTTP and MQTT sides. */
             host: string;
-            /** TCP port simpleapi.php is served on */
-            port: number;
-            /** authentication method simpleAPI expects - confirmed via source that there's no
-             * openWB GUI to set this up (config.php is filesystem-edit only), so this is a rarely
-             * used, secondary option, not the default path. */
-            authMethod: 'none' | 'bearer' | 'userpass';
-            /** bearer token, used when authMethod is "bearer" */
-            token: string;
-            /** username, used when authMethod is "userpass" */
+            /**
+             * Drives both legs at once: HTTP uses https/443 and MQTT uses mqtts://8883 with
+             * openWB's self-signed certificate accepted automatically when true, http/80 and plain
+             * mqtt://1883 when false. There is no separate port field - openWB always serves both
+             * protocols on their standard port for the chosen security level.
+             */
+            secure: boolean;
+            /**
+             * openWB user account, used for both the HTTP simpleAPI (sent as request params) and
+             * the MQTT broker (used as connection credentials) - the new simpleAPI backend checks
+             * both against the same broker. Leave both empty for anonymous access.
+             */
             username: string;
-            /** password, used when authMethod is "userpass" */
             password: string;
-            /** HTTP request timeout in ms - still used for writes (control states) and Test connection */
+            /** HTTP request timeout in ms - used for writes (control states) and Test connection */
             requestTimeoutMs: number;
-            /** MQTT broker port (1883 unauthenticated is what openWB exposes by default) */
-            mqttPort: number;
-            /** MQTT broker username, if the broker requires auth */
-            mqttUsername: string;
-            /** MQTT broker password, if the broker requires auth */
-            mqttPassword: string;
             /** minutes between automatic checks for newly-observed component IDs (see MqttReader) */
             discoveryIntervalMin: number;
             /**

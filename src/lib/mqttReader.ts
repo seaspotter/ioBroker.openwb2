@@ -1,15 +1,19 @@
-import mqtt, { type MqttClient } from 'mqtt';
+import mqtt, { type MqttClient, type IClientOptions } from 'mqtt';
 import {
     COMPONENT_TYPES,
     perComponentType,
     emptyComponentIds,
+    MQTT_PORT,
+    MQTTS_PORT,
     type ComponentIds,
     type ComponentType,
 } from './constants';
 import { normalizeMqttValue } from './mqttValue';
+import { pinMqttCertificate, type CertPinStore } from './certPinning';
 import {
     SIMPLE_API_SUBSCRIBE_FILTERS,
     REVISION_TOPIC,
+    USER_MANAGEMENT_TOPIC,
     parseSimpleApiTopic,
     parseTotalTopic,
     parseHomeConsumptionTopic,
@@ -21,6 +25,8 @@ import {
     PV_READ_FIELDS,
     PV_TOTAL_READ_FIELDS,
     CHARGEPOINT_TOTAL_READ_FIELDS,
+    BATTERY_TOTAL_READ_FIELDS,
+    CONSUMER_TOTAL_READ_FIELDS,
     HOME_CONSUMPTION_READ_FIELDS,
     CONSUMER_READ_FIELDS,
     buildMqttFieldLookup,
@@ -31,7 +37,8 @@ import {
 
 export interface MqttConnectionConfig {
     host: string;
-    port: number;
+    /** mqtts://8883 with openWB's self-signed cert accepted, vs plain mqtt://1883. */
+    secure: boolean;
     username?: string;
     password?: string;
 }
@@ -40,6 +47,19 @@ export interface MqttConnectionConfig {
 export interface AdapterTimers {
     setTimeout: ioBroker.Adapter['setTimeout'];
     clearTimeout: ioBroker.Adapter['clearTimeout'];
+}
+
+/** mqtt.js connect options for `cfg`, shared by every connection this module opens. */
+function mqttConnectOptions(cfg: MqttConnectionConfig): { url: string; options: IClientOptions } {
+    return {
+        url: `${cfg.secure ? 'mqtts' : 'mqtt'}://${cfg.host}:${cfg.secure ? MQTTS_PORT : MQTT_PORT}`,
+        options: {
+            username: cfg.username || undefined,
+            password: cfg.password || undefined,
+            // openWB's broker certificate is self-signed - there is no CA-signed option.
+            rejectUnauthorized: cfg.secure ? false : undefined,
+        },
+    };
 }
 
 /** Shared one-shot-connection/timeout/cleanup plumbing behind testMqttConnection/probeMqttComponents. */
@@ -51,9 +71,9 @@ function runOneShotProbe<T>(
     wire: (client: MqttClient, finish: (result: T) => void) => void,
 ): Promise<T> {
     return new Promise(resolve => {
-        const client = mqtt.connect(`mqtt://${cfg.host}:${cfg.port}`, {
-            username: cfg.username || undefined,
-            password: cfg.password || undefined,
+        const { url, options } = mqttConnectOptions(cfg);
+        const client = mqtt.connect(url, {
+            ...options,
             connectTimeout: timeoutMs,
             reconnectPeriod: 0, // this is a one-shot probe - never auto-reconnect
         });
@@ -146,12 +166,14 @@ const MQTT_FIELD_LOOKUP: Record<ComponentType, Map<string, ReadFieldDef>> = {
 /** Only chargepoint has any control fields with a live MQTT source - see ControlLiveSource's docs. */
 const CONTROL_LIVE_LOOKUP = buildControlLiveLookup();
 
-type TotalType = 'pv' | 'chargepoint';
+type TotalType = 'pv' | 'chargepoint' | 'battery' | 'consumer';
 
 /** System-wide sums across all instances of a type - see PV_TOTAL_READ_FIELDS' docs. */
 const TOTAL_FIELD_LOOKUP: Record<TotalType, Map<string, ReadFieldDef>> = {
     pv: buildMqttFieldLookup(PV_TOTAL_READ_FIELDS),
     chargepoint: buildMqttFieldLookup(CHARGEPOINT_TOTAL_READ_FIELDS),
+    battery: buildMqttFieldLookup(BATTERY_TOTAL_READ_FIELDS),
+    consumer: buildMqttFieldLookup(CONSUMER_TOTAL_READ_FIELDS),
 };
 
 /** openWB's global virtual home-consumption counter - see HOME_CONSUMPTION_READ_FIELDS' docs. */
@@ -182,6 +204,12 @@ export function freshIds(observed: ReadonlyMap<number, number>, nowMs: number, m
  * on SimpleApiClient/HTTP. Also tracks every `(type, id)` seen a message for, so discovery
  * (`getObservedIds()`) is free - entries expire after OBSERVED_STALE_MS and are cleared on connect.
  */
+/**
+ * How long to wait after a successful subscribe before concluding that silence means a missing
+ * broker role rather than a slow device - retained messages normally land within milliseconds.
+ */
+export const PERMISSION_CHECK_DELAY_MS = 15_000;
+
 export class MqttReader {
     private client: MqttClient | undefined;
     private readonly valueListeners = new Set<ValueListener>();
@@ -190,32 +218,51 @@ export class MqttReader {
     private readonly homeConsumptionValueListeners = new Set<HomeConsumptionValueListener>();
     private readonly connectionListeners = new Set<ConnectionListener>();
     private readonly observed = perComponentType<Map<number, number>>(() => new Map());
+    private userManagementActive: boolean | undefined;
+    private hasCredentials = false;
+    private noCredentialsWarned = false;
+    private permissionCheckTimer: ReturnType<AdapterTimers['setTimeout']> | undefined;
 
-    public constructor(private readonly log: ioBroker.Log) {}
+    /**
+     * @param log - adapter logger
+     * @param timers - setTimeout/clearTimeout subset, see AdapterTimers
+     * @param certPin - persisted fingerprint pin for this connection - see PinningHttpsAgent's
+     *   docs (the MQTTS equivalent). Omitted by the one-shot probes below, same reasoning as
+     *   SimpleApiClient's read() not pinning either.
+     */
+    public constructor(
+        private readonly log: ioBroker.Log,
+        private readonly timers: AdapterTimers,
+        private readonly certPin?: { store: CertPinStore; stateId: string },
+    ) {}
 
     /**
      * @param cfg - MQTT broker connection details
      */
     public connect(cfg: MqttConnectionConfig): void {
-        const url = `mqtt://${cfg.host}:${cfg.port}`;
-        this.client = mqtt.connect(url, {
-            username: cfg.username || undefined,
-            password: cfg.password || undefined,
-        });
+        this.hasCredentials = Boolean(cfg.username);
+        this.userManagementActive = undefined;
+        const { url, options } = mqttConnectOptions(cfg);
+        this.client = mqtt.connect(url, options);
+        if (cfg.secure && this.certPin) {
+            pinMqttCertificate(this.client, this.certPin.store, this.log, this.certPin.stateId);
+        }
 
         this.client.on('connect', () => {
-            this.log.info(`Connected to MQTT broker at ${cfg.host}:${cfg.port}`);
+            this.log.info(`Connected to MQTT broker at ${cfg.host}`);
             // Resubscribing redelivers every retained message, the current source of truth.
             for (const type of COMPONENT_TYPES) {
                 this.observed[type].clear();
             }
-            const filters = [...SIMPLE_API_SUBSCRIBE_FILTERS, REVISION_TOPIC];
+            this.noCredentialsWarned = false;
+            const filters = [...SIMPLE_API_SUBSCRIBE_FILTERS, REVISION_TOPIC, USER_MANAGEMENT_TOPIC];
             this.client?.subscribe(filters, err => {
                 if (err) {
                     this.log.warn(`Failed to subscribe to MQTT topics: ${err.message}`);
                 }
             });
             this.emitConnectionChange(true);
+            this.schedulePermissionCheck();
         });
 
         this.client.on('reconnect', () => this.log.debug('Reconnecting to MQTT broker...'));
@@ -268,13 +315,46 @@ export class MqttReader {
     }
 
     public disconnect(): void {
+        if (this.permissionCheckTimer) {
+            this.timers.clearTimeout(this.permissionCheckTimer);
+            this.permissionCheckTimer = undefined;
+        }
         this.client?.end(true);
         this.client = undefined;
+    }
+
+    /** Warns if openWB's user management is active but nothing at all has been received. */
+    private schedulePermissionCheck(): void {
+        if (this.permissionCheckTimer) {
+            this.timers.clearTimeout(this.permissionCheckTimer);
+        }
+        this.permissionCheckTimer = this.timers.setTimeout(() => {
+            const sawNothing = Object.values(this.getObservedIds()).every(ids => ids.length === 0);
+            if (this.userManagementActive && sawNothing) {
+                this.log.warn(
+                    "Connected to the MQTT broker, but no data arrived. openWB's user management is " +
+                        'active - check that this adapter is configured with an openWB user whose role ' +
+                        'grants access to these topics.',
+                );
+            }
+        }, PERMISSION_CHECK_DELAY_MS);
     }
 
     private handleMessage(topic: string, payload: string): void {
         if (topic === REVISION_TOPIC) {
             this.log.debug(`simpleAPI_mqtt.py revision: ${payload}`);
+            return;
+        }
+        if (topic === USER_MANAGEMENT_TOPIC) {
+            this.userManagementActive = normalizeMqttValue(payload) === true;
+            if (this.userManagementActive && !this.hasCredentials && !this.noCredentialsWarned) {
+                this.noCredentialsWarned = true;
+                this.log.warn(
+                    "openWB's user management is active, but no openWB user is configured for this " +
+                        'adapter - only anonymous access is granted, which may see nothing. Configure a ' +
+                        'user in the Connection tab.',
+                );
+            }
             return;
         }
 

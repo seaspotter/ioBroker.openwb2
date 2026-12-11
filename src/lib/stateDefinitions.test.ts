@@ -8,6 +8,7 @@ import {
     PV_READ_FIELDS,
     CONSUMER_READ_FIELDS,
     BATTERY_CONTROL_FIELDS,
+    CONSUMER_CONTROL_FIELDS,
     coerceFieldValue,
     buildMqttFieldLookup,
     commonFromReadField,
@@ -168,6 +169,13 @@ describe('field tables', () => {
     it('battery control fields take no id (bat_mode/bat_power_reserve are global)', () => {
         for (const field of BATTERY_CONTROL_FIELDS) {
             expect(field.idParam).to.be.undefined;
+        }
+    });
+
+    it('consumer control fields all target consumer_nr and produce writable commons', () => {
+        for (const field of CONSUMER_CONTROL_FIELDS) {
+            expect(field.idParam).to.equal('consumer_nr');
+            expect(commonFromWriteField(field).write).to.equal(true);
         }
     });
 

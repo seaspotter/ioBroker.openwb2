@@ -1,7 +1,8 @@
 import React from 'react';
 import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Button from '@mui/material/Button';
+import Switch from '@mui/material/Switch';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Accordion from '@mui/material/Accordion';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
@@ -9,7 +10,7 @@ import Typography from '@mui/material/Typography';
 
 import { I18n, type AdminConnection } from '@iobroker/gui-components';
 
-import { asString, asNumber } from '../nativeUtils';
+import { asString, asNumber, asBoolean } from '../nativeUtils';
 
 export interface ConnectionTabProps {
     native: Record<string, unknown>;
@@ -24,12 +25,13 @@ interface ConnectionTabState {
 }
 
 /**
- * A single Host/IP drives both the HTTP (write) side and the MQTT (read) side - verified against
- * real setups, it's always the same device. simpleapi.php's own path is a fixed constant (see
- * SIMPLE_API_BASE_PATH in src/lib/simpleApiClient.ts), not shown here at all. Authentication (for
- * either side) is real but rarely usable in practice - openWB has no GUI to set up simpleAPI
- * tokens/users or MQTT broker credentials, only filesystem-edit-only config files - so it's tucked
- * under "Advanced", not front and center.
+ * A single Host/IP plus one secure/insecure toggle drives both the HTTP (write) side and the MQTT
+ * (read) side - verified against real setups, it's always the same device, and openWB always
+ * serves both protocols on their standard port for the chosen security level (https/443 + mqtts/
+ * 8883, or http/80 + mqtt/1883), so there is no separate port field to configure. The username/
+ * password, if set, is a normal openWB user account - used for both the HTTP simpleAPI and the
+ * MQTT broker. Leave both empty for anonymous access (the default unless openWB's user management
+ * is active).
  */
 export default class ConnectionTab extends React.Component<ConnectionTabProps, ConnectionTabState> {
     public constructor(props: ConnectionTabProps) {
@@ -41,17 +43,11 @@ export default class ConnectionTab extends React.Component<ConnectionTabProps, C
         const { native, socket, instanceId } = this.props;
         this.setState({ testing: true, testResult: undefined });
         const response = await socket.sendTo(instanceId, 'testConnection', {
-            protocol: native.protocol,
             host: native.host,
-            port: asNumber(native.port, 80),
-            authMethod: native.authMethod,
-            token: native.token,
+            secure: asBoolean(native.secure, false),
             username: native.username,
             password: native.password,
             requestTimeoutMs: asNumber(native.requestTimeoutMs, 5000),
-            mqttPort: asNumber(native.mqttPort, 1883),
-            mqttUsername: native.mqttUsername,
-            mqttPassword: native.mqttPassword,
         });
         const result = response as ConnectionTabState['testResult'];
         this.setState({ testing: false, testResult: result });
@@ -76,11 +72,10 @@ export default class ConnectionTab extends React.Component<ConnectionTabProps, C
     /** @returns the connection settings form */
     render(): React.JSX.Element {
         const native = this.props.native;
-        const authMethod = asString(native.authMethod, 'none');
 
         return (
             <div>
-                <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
                     <TextField
                         label={I18n.t('Host / IP address')}
                         helperText={I18n.t('Hostname or IP address of the openWB device')}
@@ -89,17 +84,40 @@ export default class ConnectionTab extends React.Component<ConnectionTabProps, C
                         onChange={e => this.props.onChange('host', e.target.value)}
                         margin="normal"
                     />
+                    <FormControlLabel
+                        style={{ marginTop: 8 }}
+                        control={
+                            <Switch
+                                checked={asBoolean(native.secure, false)}
+                                onChange={e => this.props.onChange('secure', e.target.checked)}
+                            />
+                        }
+                        label={I18n.t('Secure (HTTPS/MQTTS)')}
+                    />
+                </div>
+                <div style={{ fontSize: 12, color: '#9AA3AE', marginTop: -8, marginBottom: 8 }}>
+                    {I18n.t(
+                        "openWB's HTTPS/MQTTS certificate is self-signed - this is accepted automatically, there is no CA-signed alternative.",
+                    )}
+                </div>
+
+                <div style={{ display: 'flex', gap: 14 }}>
                     <TextField
-                        select
-                        label={I18n.t('Protocol')}
-                        style={{ minWidth: 120 }}
-                        value={asString(native.protocol, 'http')}
-                        onChange={e => this.props.onChange('protocol', e.target.value)}
+                        label={I18n.t('Username')}
+                        helperText={I18n.t('openWB user account - leave empty for anonymous access')}
+                        style={{ minWidth: 220 }}
+                        value={asString(native.username, '')}
+                        onChange={e => this.props.onChange('username', e.target.value)}
                         margin="normal"
-                    >
-                        <MenuItem value="http">http</MenuItem>
-                        <MenuItem value="https">https</MenuItem>
-                    </TextField>
+                    />
+                    <TextField
+                        label={I18n.t('Password')}
+                        type="password"
+                        style={{ minWidth: 220 }}
+                        value={asString(native.password, '')}
+                        onChange={e => this.props.onChange('password', e.target.value)}
+                        margin="normal"
+                    />
                 </div>
 
                 <div style={{ marginTop: 8, marginBottom: 16 }}>
@@ -124,98 +142,14 @@ export default class ConnectionTab extends React.Component<ConnectionTabProps, C
                         <Typography>{I18n.t('Advanced')}</Typography>
                     </AccordionSummary>
                     <AccordionDetails style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <div style={{ fontSize: 12, color: '#9AA3AE', marginBottom: 4 }}>
-                            {I18n.t(
-                                "openWB has no user interface to set up simpleAPI or MQTT credentials - these only work if you have edited openWB's own config files by hand.",
-                            )}
-                        </div>
-                        <div style={{ display: 'flex', gap: 14 }}>
-                            <TextField
-                                label={I18n.t('HTTP port')}
-                                type="number"
-                                style={{ minWidth: 140 }}
-                                value={asNumber(native.port, 80)}
-                                onChange={e => this.props.onChange('port', Number(e.target.value))}
-                                margin="normal"
-                            />
-                            <TextField
-                                label={I18n.t('MQTT port')}
-                                type="number"
-                                style={{ minWidth: 140 }}
-                                value={asNumber(native.mqttPort, 1883)}
-                                onChange={e => this.props.onChange('mqttPort', Number(e.target.value))}
-                                margin="normal"
-                            />
-                            <TextField
-                                label={I18n.t('Request timeout (ms)')}
-                                type="number"
-                                style={{ minWidth: 160 }}
-                                value={asNumber(native.requestTimeoutMs, 5000)}
-                                onChange={e => this.props.onChange('requestTimeoutMs', Number(e.target.value))}
-                                margin="normal"
-                            />
-                        </div>
-                        <div style={{ display: 'flex', gap: 14, alignItems: 'flex-end' }}>
-                            <TextField
-                                select
-                                label={I18n.t('HTTP authentication')}
-                                style={{ minWidth: 220 }}
-                                value={authMethod}
-                                onChange={e => this.props.onChange('authMethod', e.target.value)}
-                                margin="normal"
-                            >
-                                <MenuItem value="none">{I18n.t('None')}</MenuItem>
-                                <MenuItem value="bearer">{I18n.t('Bearer token')}</MenuItem>
-                                <MenuItem value="userpass">{I18n.t('Username / password')}</MenuItem>
-                            </TextField>
-                            {authMethod === 'bearer' && (
-                                <TextField
-                                    label={I18n.t('Bearer token')}
-                                    type="password"
-                                    style={{ minWidth: 220 }}
-                                    value={asString(native.token, '')}
-                                    onChange={e => this.props.onChange('token', e.target.value)}
-                                    margin="normal"
-                                />
-                            )}
-                            {authMethod === 'userpass' && (
-                                <>
-                                    <TextField
-                                        label={I18n.t('Username')}
-                                        style={{ minWidth: 180 }}
-                                        value={asString(native.username, '')}
-                                        onChange={e => this.props.onChange('username', e.target.value)}
-                                        margin="normal"
-                                    />
-                                    <TextField
-                                        label={I18n.t('Password')}
-                                        type="password"
-                                        style={{ minWidth: 180 }}
-                                        value={asString(native.password, '')}
-                                        onChange={e => this.props.onChange('password', e.target.value)}
-                                        margin="normal"
-                                    />
-                                </>
-                            )}
-                        </div>
-                        <div style={{ display: 'flex', gap: 14 }}>
-                            <TextField
-                                label={I18n.t('MQTT username')}
-                                helperText={I18n.t('Leave empty if the broker allows anonymous access')}
-                                style={{ minWidth: 220 }}
-                                value={asString(native.mqttUsername, '')}
-                                onChange={e => this.props.onChange('mqttUsername', e.target.value)}
-                                margin="normal"
-                            />
-                            <TextField
-                                label={I18n.t('MQTT password')}
-                                type="password"
-                                style={{ minWidth: 220 }}
-                                value={asString(native.mqttPassword, '')}
-                                onChange={e => this.props.onChange('mqttPassword', e.target.value)}
-                                margin="normal"
-                            />
-                        </div>
+                        <TextField
+                            label={I18n.t('Request timeout (ms)')}
+                            type="number"
+                            style={{ minWidth: 160 }}
+                            value={asNumber(native.requestTimeoutMs, 5000)}
+                            onChange={e => this.props.onChange('requestTimeoutMs', Number(e.target.value))}
+                            margin="normal"
+                        />
                     </AccordionDetails>
                 </Accordion>
             </div>

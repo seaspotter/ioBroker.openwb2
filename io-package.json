@@ -164,29 +164,23 @@
         ]
     },
     "native": {
-        "protocol": "http",
         "host": "",
-        "port": 80,
-        "authMethod": "none",
-        "token": "",
+        "secure": false,
         "username": "",
         "password": "",
         "requestTimeoutMs": 5000,
-        "mqttPort": 1883,
-        "mqttUsername": "",
-        "mqttPassword": "",
         "discoveryIntervalMin": 0,
         "componentTable": "[]",
         "energyUnit": "Wh"
     },
     "encryptedNative": [
-        "token",
         "password",
+        "token",
         "mqttPassword"
     ],
     "protectedNative": [
-        "token",
         "password",
+        "token",
         "mqttPassword"
     ],
     "objects": [],
@@ -209,6 +203,32 @@
                 "read": true,
                 "write": false,
                 "def": false
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.pinnedHttpsCertFingerprint",
+            "type": "state",
+            "common": {
+                "role": "text",
+                "name": "Pinned fingerprint of openWB's HTTPS certificate - clear and restart to accept a changed one",
+                "type": "string",
+                "read": true,
+                "write": true,
+                "def": ""
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.pinnedMqttsCertFingerprint",
+            "type": "state",
+            "common": {
+                "role": "text",
+                "name": "Pinned fingerprint of openWB's MQTTS certificate - clear and restart to accept a changed one",
+                "type": "string",
+                "read": true,
+                "write": true,
+                "def": ""
             },
             "native": {}
         }
