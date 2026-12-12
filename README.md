@@ -166,6 +166,14 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 [ioBroker.repositories](https://github.com/ioBroker/ioBroker.repositories#requirements-for-adapter-to-get-added-to-the-latest-repository).
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- (SeaSpotter) Fixed a crash on startup (`UNCAUGHT_EXCEPTION`) affecting every v1.0.0 instance
+  with at least one battery or consumer enabled - `'Total battery'`/`'Total consumer'` were
+  missing from the name-translation table, and v1.0.0's new battery/consumer totals need exactly
+  those on every startup.
+
 ### 1.0.0 (2026-12-11)
 
 - (SeaSpotter) **BREAKING CHANGE:** adapter config was reshaped around openWB/core#4182 (simpleAPI's
