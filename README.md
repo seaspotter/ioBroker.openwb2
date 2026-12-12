@@ -166,6 +166,13 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 [ioBroker.repositories](https://github.com/ioBroker/ioBroker.repositories#requirements-for-adapter-to-get-added-to-the-latest-repository).
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+
+- (SeaSpotter) Build tooling only, no behavior change: build/check now use the native TypeScript
+  7 compiler, while `typescript-eslint`/`ts-node` (which TypeScript 7 doesn't support yet) keep
+  using TypeScript 6 - same split already used by other ioBroker adapters.
+
 ### 1.0.1 (2026-12-12)
 
 - (SeaSpotter) Fixed a crash on startup (`UNCAUGHT_EXCEPTION`) affecting every v1.0.0 instance
