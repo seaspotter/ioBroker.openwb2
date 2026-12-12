@@ -99,10 +99,12 @@ describe('COMPONENT_TYPE_NAMES / translatedComponentLabel', () => {
 });
 
 describe('channel-level names used directly by main.ts', () => {
-    it('Control, Home consumption, and both Total channels are fully translated', () => {
+    it('Control, Home consumption, and all four Total channels are fully translated', () => {
         expectFullyTranslated(translated('Control'), 'Control');
         expectFullyTranslated(translated('Home consumption (estimated)'), 'Home consumption (estimated)');
         expectFullyTranslated(translated('Total pv'), 'Total pv');
         expectFullyTranslated(translated('Total chargepoint'), 'Total chargepoint');
+        expectFullyTranslated(translated('Total battery'), 'Total battery');
+        expectFullyTranslated(translated('Total consumer'), 'Total consumer');
     });
 });
