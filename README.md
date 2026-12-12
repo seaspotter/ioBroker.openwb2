@@ -166,8 +166,7 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 [ioBroker.repositories](https://github.com/ioBroker/ioBroker.repositories#requirements-for-adapter-to-get-added-to-the-latest-repository).
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 1.0.2 (2026-12-12)
 
 - (SeaSpotter) Build tooling only, no behavior change: build/check now use the native TypeScript
   7 compiler, while `typescript-eslint`/`ts-node` (which TypeScript 7 doesn't support yet) keep
@@ -229,14 +228,6 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 - (SeaSpotter) Bumped `axios` to 1.21.0 - reviewed the changelog; the only breaking change (custom
   class instances no longer treated as header defaults) doesn't affect this adapter, which only
   ever sets a plain `{ Authorization: ... }` header object.
-
-### 0.3.9 (2026-11-02)
-
-- (SeaSpotter) Fixed component rows reappearing right after being deleted (e.g. a removed counter)
-  - the adapter's live MQTT connection tracked every component id it had ever seen, indefinitely,
-  so "Probe now" and the background discovery check kept re-adding ids long after the underlying
-  openWB component was gone. Stale ids now expire after 24h of silence, and the full set is reset
-  on every (re)connect.
 
 Older versions are listed in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
