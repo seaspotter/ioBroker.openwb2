@@ -47,6 +47,14 @@ the current changelog.
 ### 0.0.1 (2026-09-21)
 
 - (SeaSpotter) initial release
+## 0.3.9 (2026-11-02)
+
+- (SeaSpotter) Fixed component rows reappearing right after being deleted (e.g. a removed counter)
+  - the adapter's live MQTT connection tracked every component id it had ever seen, indefinitely,
+  so "Probe now" and the background discovery check kept re-adding ids long after the underlying
+  openWB component was gone. Stale ids now expire after 24h of silence, and the full set is reset
+  on every (re)connect.
+
 ## 0.3.8 (2026-10-29)
 
 - (SeaSpotter) Fixed `chargepoint.<id>.control.maxPriceEco` reading 100,000x too large - openWB
