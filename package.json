@@ -48,12 +48,13 @@
     "@types/node": "~24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.1",
     "rimraf": "^6.1.4",
     "source-map-support": "^0.5.21",
     "ts-node": "^10.9.2",
-    "typescript": "~6.0.3"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "main": "build/main.js",
   "files": [
@@ -67,11 +68,11 @@
   ],
   "scripts": {
     "prebuild": "rimraf build admin/build",
-    "build": "build-adapter all",
-    "watch": "build-adapter all --watch",
+    "build": "npm run build:ts && npm run build:react",
+    "watch": "npm run watch:ts & npm run watch:react",
     "prebuild:ts": "rimraf build",
-    "build:ts": "build-adapter ts",
-    "watch:ts": "build-adapter ts --watch",
+    "build:ts": "tsc -p tsconfig.build.json",
+    "watch:ts": "tsc -p tsconfig.build.json --watch",
     "prebuild:react": "rimraf admin/build",
     "build:react": "build-adapter react",
     "watch:react": "build-adapter react --watch",
