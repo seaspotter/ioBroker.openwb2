@@ -1136,6 +1136,30 @@ const NAMES: Record<string, Omit<ioBroker.Translated, 'en'>> = {
         uk: 'Зарядні точки загалом',
         'zh-cn': '充电桩总计',
     },
+    'Total battery': {
+        de: 'Batterien gesamt',
+        ru: 'Батареи всего',
+        pt: 'Baterias total',
+        nl: 'Batterijen totaal',
+        fr: 'Batteries total',
+        it: 'Batterie totali',
+        es: 'Baterías totales',
+        pl: 'Baterie razem',
+        uk: 'Батареї загалом',
+        'zh-cn': '电池总计',
+    },
+    'Total consumer': {
+        de: 'Verbraucher gesamt',
+        ru: 'Потребители всего',
+        pt: 'Consumidores total',
+        nl: 'Verbruikers totaal',
+        fr: 'Consommateurs total',
+        it: 'Utenze totali',
+        es: 'Consumidores totales',
+        pl: 'Odbiorniki razem',
+        uk: 'Споживачі загалом',
+        'zh-cn': '用电设备总计',
+    },
 };
 
 /** Per-component-type display word, used to build `${type} ${id}` channel labels. */
