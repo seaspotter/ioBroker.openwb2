@@ -166,8 +166,7 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 [ioBroker.repositories](https://github.com/ioBroker/ioBroker.repositories#requirements-for-adapter-to-get-added-to-the-latest-repository).
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 1.0.1 (2026-12-12)
 
 - (SeaSpotter) Fixed a crash on startup (`UNCAUGHT_EXCEPTION`) affecting every v1.0.0 instance
   with at least one battery or consumer enabled - `'Total battery'`/`'Total consumer'` were
@@ -231,13 +230,6 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
   so "Probe now" and the background discovery check kept re-adding ids long after the underlying
   openWB component was gone. Stale ids now expire after 24h of silence, and the full set is reset
   on every (re)connect.
-
-### 0.3.8 (2026-10-29)
-
-- (SeaSpotter) Fixed `chargepoint.<id>.control.maxPriceEco` reading 100,000x too large - openWB
-  now publishes it already in ct/kWh (openWB/core#4195); our adapter's own scaling, which used to
-  compensate for openWB previously publishing the raw EUR/Wh value, would otherwise double-convert
-  it.
 
 Older versions are listed in [CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
