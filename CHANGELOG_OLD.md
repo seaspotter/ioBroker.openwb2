@@ -47,6 +47,13 @@ the current changelog.
 ### 0.0.1 (2026-09-21)
 
 - (SeaSpotter) initial release
+## 0.3.8 (2026-10-29)
+
+- (SeaSpotter) Fixed `chargepoint.<id>.control.maxPriceEco` reading 100,000x too large - openWB
+  now publishes it already in ct/kWh (openWB/core#4195); our adapter's own scaling, which used to
+  compensate for openWB previously publishing the raw EUR/Wh value, would otherwise double-convert
+  it.
+
 ## 0.3.7 (2026-10-23)
 
 - (SeaSpotter) Fixed mistranslated admin UI strings across all 10 non-English languages -
