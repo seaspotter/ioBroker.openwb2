@@ -155,7 +155,10 @@ export const CHARGEPOINT_READ_FIELDS: ReadFieldDef[] = [
     str('config_name', 'configName', 'Chargepoint name', 'text', 'config/name'),
     // Mirror calls this "vehicle_name", not "connected_vehicle_name".
     str('connected_vehicle_name', 'connectedVehicleName', 'Connected vehicle name', 'text', 'vehicle_name'),
-    str('charge_template_name', 'chargeTemplateName', 'Charge template name', 'text', 'set/charge_template/name'),
+    // No live MQTT source: the daemon's generic topic transform drops every nested
+    // "set/charge_template/..." path except manual_lock/evse_current (confirmed identical in both
+    // the pre- and post-#4182 daemon source, and confirmed absent on a live device) - stays HTTP-only.
+    { ...str('charge_template_name', 'chargeTemplateName', 'Charge template name'), mqttField: undefined },
     // Confirmed live on firmware 2.4.0 under the flat top-level mirror (this field's default
     // mqttField) - the nested set/charge_template/... path used here previously never updates.
     num('instant_charging_current', 'instantChargingCurrent', 'Instant charging current', 'value.current', 'A'),

@@ -83,9 +83,10 @@ describe('buildMqttFieldLookup', () => {
         }
     });
 
-    it('maps chargeTemplateName to the set/charge_template sub-tree, confirmed live under openWB/simpleAPI', () => {
-        const lookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
-        expect(lookup.get('set/charge_template/name')?.stateId).to.equal('chargeTemplateName');
+    it('has no MQTT source for chargeTemplateName - the daemon never mirrors set/charge_template/name', () => {
+        const fields = CHARGEPOINT_READ_FIELDS.filter(f => f.stateId === 'chargeTemplateName');
+        expect(fields).to.have.lengthOf(1);
+        expect(fields[0].mqttField).to.be.undefined;
     });
 
     it('maps instantChargingCurrent to the flat top-level mirror, confirmed live on firmware 2.4.0', () => {
