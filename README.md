@@ -177,6 +177,9 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
   9 of 11 fields had the identical dead-topic problem, just without a user-visible symptom as sharp
   as the one above. Also fixed `control.chargemode` showing openWB's internal value
   (e.g. `pv_charging`) instead of the expected `pv`/`instant`/etc.
+- (SeaSpotter) **Removed** `chargeTemplateName` - it never had a live MQTT source (the daemon
+  never mirrors it), so it was always `null`/stale and gave no benefit over the existing
+  `connectedVehicleName`/`configName` states. The object is auto-removed on upgrade.
 
 ### 1.0.2 (2026-12-12)
 

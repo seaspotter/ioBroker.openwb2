@@ -72,21 +72,25 @@ describe('buildMqttFieldLookup', () => {
         expect(lookup.get('minimal_permanent_current')?.stateId).to.equal('pvChargingMinCurrent');
     });
 
-    it('has no field at all for minCurrent, evseCurrent, evseSignaling, maxEvseCurrent or vehicleId', () => {
+    it('has no field at all for minCurrent, evseCurrent, evseSignaling, maxEvseCurrent, vehicleId or chargeTemplateName', () => {
         // minCurrent: no topic of its own anywhere, inside or outside openWB/simpleAPI - PHP derives
-        // it by branching on the active chargemode. The other four are confirmed-live, mapped
-        // fields that were dropped as genuinely not needed, not because they're unavailable.
-        const removedStateIds = ['minCurrent', 'evseCurrent', 'evseSignaling', 'maxEvseCurrent', 'vehicleId'];
+        // it by branching on the active chargemode. evseCurrent/evseSignaling/maxEvseCurrent/
+        // vehicleId are confirmed-live, mapped fields that were dropped as genuinely not needed, not
+        // because they're unavailable. chargeTemplateName has no live MQTT source at all (the
+        // daemon never mirrors set/charge_template/name) and no benefit to the user HTTP-only, so
+        // it was dropped rather than kept as an always-null state.
+        const removedStateIds = [
+            'minCurrent',
+            'evseCurrent',
+            'evseSignaling',
+            'maxEvseCurrent',
+            'vehicleId',
+            'chargeTemplateName',
+        ];
         const presentStateIds = CHARGEPOINT_READ_FIELDS.map(f => f.stateId);
         for (const stateId of removedStateIds) {
             expect(presentStateIds).to.not.include(stateId);
         }
-    });
-
-    it('has no MQTT source for chargeTemplateName - the daemon never mirrors set/charge_template/name', () => {
-        const fields = CHARGEPOINT_READ_FIELDS.filter(f => f.stateId === 'chargeTemplateName');
-        expect(fields).to.have.lengthOf(1);
-        expect(fields[0].mqttField).to.be.undefined;
     });
 
     it('maps instantChargingCurrent to the flat top-level mirror, confirmed live on firmware 2.4.0', () => {

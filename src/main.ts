@@ -270,7 +270,8 @@ class Openwb2 extends utils.Adapter {
     }
 
     /**
-     * Deletes chargepoint objects renamed or dropped by the 0.1.0 HTTP-to-MQTT switch.
+     * Deletes chargepoint objects renamed or dropped across past releases (the 0.1.0 HTTP-to-MQTT
+     * switch, and individual fields dropped later).
      *
      * @param chargepointIds - currently enabled chargepoint ids
      */
@@ -286,6 +287,9 @@ class Openwb2 extends utils.Adapter {
             'control.chargecurrent',
             'control.minimalPvSoc',
             'control.minimalPermanentCurrent',
+            // chargeTemplateName had no live MQTT source and no HTTP poller to back it either - an
+            // always-null state with no benefit to the user, dropped in 1.0.3.
+            'chargeTemplateName',
         ];
         for (const id of chargepointIds) {
             for (const path of relativePaths) {
