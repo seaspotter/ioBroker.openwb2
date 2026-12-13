@@ -82,12 +82,14 @@ describe('buildMqttFieldLookup', () => {
         }
     });
 
-    it('maps chargeTemplateName/instantChargingCurrent to the set/charge_template sub-tree, confirmed live under openWB/simpleAPI', () => {
+    it('maps chargeTemplateName to the set/charge_template sub-tree, confirmed live under openWB/simpleAPI', () => {
         const lookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
         expect(lookup.get('set/charge_template/name')?.stateId).to.equal('chargeTemplateName');
-        expect(lookup.get('set/charge_template/chargemode/instant_charging/current')?.stateId).to.equal(
-            'instantChargingCurrent',
-        );
+    });
+
+    it('maps instantChargingCurrent to the flat top-level mirror, confirmed live on firmware 2.4.0', () => {
+        const lookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
+        expect(lookup.get('instant_charging_current')?.stateId).to.equal('instantChargingCurrent');
     });
 
     it('maps pvChargingLimit/Amount/Soc to their simpleAPI field names', () => {

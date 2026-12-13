@@ -159,14 +159,9 @@ export const CHARGEPOINT_READ_FIELDS: ReadFieldDef[] = [
     // Mirror calls this "vehicle_name", not "connected_vehicle_name".
     str('connected_vehicle_name', 'connectedVehicleName', 'Connected vehicle name', 'text', 'vehicle_name'),
     str('charge_template_name', 'chargeTemplateName', 'Charge template name', 'text', 'set/charge_template/name'),
-    num(
-        'instant_charging_current',
-        'instantChargingCurrent',
-        'Instant charging current',
-        'value.current',
-        'A',
-        'set/charge_template/chargemode/instant_charging/current',
-    ),
+    // Confirmed live on firmware 2.4.0 under the flat top-level mirror (this field's default
+    // mqttField) - the nested set/charge_template/... path used here previously never updates.
+    num('instant_charging_current', 'instantChargingCurrent', 'Instant charging current', 'value.current', 'A'),
     // simpleAPI_mqtt.py republishes pv_charging.min_current under "minimal_permanent_current",
     // matching the writable pvChargingMinCurrent control's own naming.
     num(

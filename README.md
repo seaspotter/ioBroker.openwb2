@@ -166,6 +166,13 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
 [ioBroker.repositories](https://github.com/ioBroker/ioBroker.repositories#requirements-for-adapter-to-get-added-to-the-latest-repository).
 
 ## Changelog
+### **WORK IN PROGRESS**
+
+- (SeaSpotter) Fixed `instantChargingCurrent` staying `null` forever on firmware 2.4.0 - the MQTT
+  field mapping pointed at a nested `set/charge_template/...` path that never updates; it now reads
+  from the flat top-level mirror like every other chargepoint field. Reported and verified live by
+  a user, thank you!
+
 ### 1.0.2 (2026-12-12)
 
 - (SeaSpotter) Build tooling only, no behavior change: build/check now use the native TypeScript
