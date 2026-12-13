@@ -172,6 +172,11 @@ see `.github/workflows/test-and-release.yml`. To get the adapter listed in the i
   field mapping pointed at a nested `set/charge_template/...` path that never updates; it now reads
   from the flat top-level mirror like every other chargepoint field. Reported and verified live by
   a user, thank you!
+- (SeaSpotter) Fixed the same class of bug for every `control.*` state's live-confirmed value
+  (e.g. `control.instantChargingCurrent` never updating after being changed from openWB's own UI) -
+  9 of 11 fields had the identical dead-topic problem, just without a user-visible symptom as sharp
+  as the one above. Also fixed `control.chargemode` showing openWB's internal value
+  (e.g. `pv_charging`) instead of the expected `pv`/`instant`/etc.
 
 ### 1.0.2 (2026-12-12)
 

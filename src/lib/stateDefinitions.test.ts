@@ -3,6 +3,7 @@ import type { ReadFieldDef } from './stateDefinitions';
 import {
     CHARGEPOINT_READ_FIELDS,
     CHARGEPOINT_CONTROL_FIELDS,
+    CHARGEPOINT_CONTROL_LIVE_FIELDS,
     COUNTER_READ_FIELDS,
     BATTERY_READ_FIELDS,
     PV_READ_FIELDS,
@@ -11,6 +12,7 @@ import {
     CONSUMER_CONTROL_FIELDS,
     coerceFieldValue,
     buildMqttFieldLookup,
+    buildControlLiveLookup,
     commonFromReadField,
     commonFromWriteField,
     scaleEnergyValue,
@@ -63,10 +65,9 @@ describe('buildMqttFieldLookup', () => {
     });
 
     it('maps pvChargingMinCurrent to the simpleAPI-published minimal_permanent_current topic', () => {
-        // Confirmed against simpleAPI_mqtt.py's _publish_charge_template_read_topics(): it
-        // republishes chargemode.pv_charging.min_current under "minimal_permanent_current"
-        // (matching the writable pvChargingMinCurrent control's naming), not
-        // "pv_charging_min_current".
+        // Confirmed against the daemon's _publish_charge_template_read_topics(): it republishes
+        // chargemode.pv_charging.min_current under "minimal_permanent_current" (matching the
+        // writable pvChargingMinCurrent control's naming), not "pv_charging_min_current".
         const lookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
         expect(lookup.get('minimal_permanent_current')?.stateId).to.equal('pvChargingMinCurrent');
     });
@@ -110,6 +111,45 @@ describe('buildMqttFieldLookup', () => {
         expect(lookup.get('soc/timestamp')?.stateId).to.equal('socTimestamp');
         expect(lookup.has('soc')).to.equal(false);
         expect(lookup.has('soc_timestamp')).to.equal(false);
+    });
+});
+
+describe('buildControlLiveLookup', () => {
+    it('reuses the same flat topics as CHARGEPOINT_READ_FIELDS, not the dead nested set/charge_template/... path', () => {
+        const liveLookup = buildControlLiveLookup();
+        const readLookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
+        const sharedStateIds: Record<string, string> = {
+            instantChargingCurrent: 'instant_charging_current',
+            pvChargingMinSoc: 'minimal_pv_soc',
+            pvChargingMinCurrent: 'minimal_permanent_current',
+            instantChargingLimit: 'instant_charging_limit',
+            instantChargingSoc: 'instant_charging_limit_soc',
+            pvChargingLimit: 'pv_charging_limit',
+            pvChargingSoc: 'pv_charging_limit_soc',
+        };
+        for (const [controlStateId, mqttField] of Object.entries(sharedStateIds)) {
+            expect(liveLookup.get(mqttField)?.controlStateId, mqttField).to.equal(controlStateId);
+            expect(readLookup.has(mqttField), mqttField).to.equal(true);
+        }
+        for (const field of CHARGEPOINT_CONTROL_LIVE_FIELDS) {
+            expect(field.mqttField, field.controlStateId).to.not.include('set/charge_template');
+        }
+    });
+
+    it('maps chargemode from its internal wire value back to the control states enum', () => {
+        const field = CHARGEPOINT_CONTROL_LIVE_FIELDS.find(f => f.controlStateId === 'chargemode')!;
+        expect(field.fromMqtt!('pv_charging')).to.equal('pv');
+        expect(field.fromMqtt!('instant_charging')).to.equal('instant');
+        expect(field.fromMqtt!('eco_charging')).to.equal('eco');
+        expect(field.fromMqtt!('scheduled_charging')).to.equal('target');
+        expect(field.fromMqtt!('stop')).to.equal('stop');
+    });
+
+    it('reads instantChargingAmount/pvChargingAmount already in kWh - no Wh conversion needed anymore', () => {
+        for (const stateId of ['instantChargingAmount', 'pvChargingAmount']) {
+            const field = CHARGEPOINT_CONTROL_LIVE_FIELDS.find(f => f.controlStateId === stateId)!;
+            expect(field.fromMqtt, stateId).to.be.undefined;
+        }
     });
 });
 

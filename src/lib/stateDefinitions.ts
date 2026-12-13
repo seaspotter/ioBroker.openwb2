@@ -152,9 +152,6 @@ export const CHARGEPOINT_READ_FIELDS: ReadFieldDef[] = [
         'config/connected_phases',
     ),
     str('config_type', 'chargepointType', 'Chargepoint hardware type', 'text', 'config/type'),
-    // Not part of the flat per-field mirror, but reachable because the daemon also mirrors the
-    // chargepoint's whole raw topic tree (config/*, set/charge_template/*, ...) - the same mechanism
-    // charge_template_name below and CHARGEPOINT_CONTROL_LIVE_FIELDS rely on.
     str('config_name', 'configName', 'Chargepoint name', 'text', 'config/name'),
     // Mirror calls this "vehicle_name", not "connected_vehicle_name".
     str('connected_vehicle_name', 'connectedVehicleName', 'Connected vehicle name', 'text', 'vehicle_name'),
@@ -162,8 +159,8 @@ export const CHARGEPOINT_READ_FIELDS: ReadFieldDef[] = [
     // Confirmed live on firmware 2.4.0 under the flat top-level mirror (this field's default
     // mqttField) - the nested set/charge_template/... path used here previously never updates.
     num('instant_charging_current', 'instantChargingCurrent', 'Instant charging current', 'value.current', 'A'),
-    // simpleAPI_mqtt.py republishes pv_charging.min_current under "minimal_permanent_current",
-    // matching the writable pvChargingMinCurrent control's own naming.
+    // The daemon republishes pv_charging.min_current under "minimal_permanent_current", matching
+    // the writable pvChargingMinCurrent control's own naming.
     num(
         'pv_charging_min_current',
         'pvChargingMinCurrent',
@@ -375,11 +372,11 @@ export interface ControlLiveSource {
     /** matches a CHARGEPOINT_CONTROL_FIELDS entry's stateId */
     controlStateId: string;
     /**
-     * Field path relative to openWB/simpleAPI/chargepoint/<id>/ - the exact topic each setXxx()
-     * write touches, which for instant_charging_limit/_amount/_soc genuinely disagrees with the
-     * flat top-level mirror of the same name (observed live: flat "soc"/80 vs. nested "none"/100 on
-     * the same device at the same moment), so CHARGEPOINT_READ_FIELDS' mqttField is not always
-     * reused here.
+     * Field path relative to openWB/simpleAPI/chargepoint/<id>/ - same flat field names
+     * CHARGEPOINT_READ_FIELDS' mqttField uses for the identically-named read-only state (confirmed
+     * live; the daemon's generic topic transform drops every nested "set/charge_template/..." path
+     * except manual_lock/evse_current). Kept as a separate table because a few controlStateIds
+     * (chargepointLock/vehicle) and units differ from their read-only counterpart.
      */
     mqttField: string;
     type: 'number' | 'string' | 'boolean';
@@ -387,74 +384,48 @@ export interface ControlLiveSource {
     fromMqtt?: (value: unknown) => ioBroker.StateValue;
 }
 
+// chargemode arrives on the wire as the internal value (e.g. "pv_charging") - map back to the
+// simplified alias the writable control's states enum uses (reverse of CHARGEMODES in openWB's
+// parameter_handler.py).
+const CHARGEMODE_FROM_MQTT: Record<string, string> = {
+    instant_charging: 'instant',
+    pv_charging: 'pv',
+    eco_charging: 'eco',
+    stop: 'stop',
+    scheduled_charging: 'target',
+};
+
 /**
  * Lets the adapter show a live, device-confirmed value for chargepoint control states instead of
  * leaving them null until the user writes something, and replaces the write's optimistic echo with
  * the real applied value shortly after (openWB republishes charge_template/config on every change).
  *
  * batMode/batPowerReserve have no entry here: their writes go to openWB/general/..., which
- * simpleAPI_mqtt.py never mirrors - they keep the plain optimistic echo instead.
+ * simpleapi.py never mirrors - they keep the plain optimistic echo instead.
  */
 export const CHARGEPOINT_CONTROL_LIVE_FIELDS: ControlLiveSource[] = [
-    { controlStateId: 'chargemode', mqttField: 'set/charge_template/chargemode/selected', type: 'string' },
     {
-        controlStateId: 'instantChargingCurrent',
-        mqttField: 'set/charge_template/chargemode/instant_charging/current',
-        type: 'number',
+        controlStateId: 'chargemode',
+        mqttField: 'chargemode',
+        type: 'string',
+        fromMqtt: value => CHARGEMODE_FROM_MQTT[String(value)] ?? String(value),
     },
-    {
-        controlStateId: 'pvChargingMinSoc',
-        mqttField: 'set/charge_template/chargemode/pv_charging/min_soc',
-        type: 'number',
-    },
-    {
-        controlStateId: 'pvChargingMinCurrent',
-        mqttField: 'set/charge_template/chargemode/pv_charging/min_current',
-        type: 'number',
-    },
-    {
-        // Raw mirror of the internal charge_template JSON (still EUR/Wh) - unlike the computed
-        // max_price_eco field above, openWB/core#4195 doesn't touch this topic.
-        controlStateId: 'maxPriceEco',
-        mqttField: 'set/charge_template/chargemode/eco_charging/max_price',
-        type: 'number',
-        fromMqtt: value => Math.round(Number(value) * 100000),
-    },
+    { controlStateId: 'instantChargingCurrent', mqttField: 'instant_charging_current', type: 'number' },
+    { controlStateId: 'pvChargingMinSoc', mqttField: 'minimal_pv_soc', type: 'number' },
+    { controlStateId: 'pvChargingMinCurrent', mqttField: 'minimal_permanent_current', type: 'number' },
+    // openWB already publishes this in ct/kWh (same as the read-only maxPriceEco field) - no
+    // scaling needed here.
+    { controlStateId: 'maxPriceEco', mqttField: 'max_price_eco', type: 'number' },
     { controlStateId: 'chargepointLock', mqttField: 'manual_lock', type: 'boolean' },
-    {
-        controlStateId: 'instantChargingLimit',
-        mqttField: 'set/charge_template/chargemode/instant_charging/limit/selected',
-        type: 'string',
-    },
-    {
-        // setInstantChargingAmount converts kWh -> Wh before writing; convert back for display.
-        controlStateId: 'instantChargingAmount',
-        mqttField: 'set/charge_template/chargemode/instant_charging/limit/amount',
-        type: 'number',
-        fromMqtt: value => Number(value) / 1000,
-    },
-    {
-        controlStateId: 'instantChargingSoc',
-        mqttField: 'set/charge_template/chargemode/instant_charging/limit/soc',
-        type: 'number',
-    },
-    {
-        controlStateId: 'pvChargingLimit',
-        mqttField: 'set/charge_template/chargemode/pv_charging/limit/selected',
-        type: 'string',
-    },
-    {
-        // Same kWh/Wh conversion as instantChargingAmount above.
-        controlStateId: 'pvChargingAmount',
-        mqttField: 'set/charge_template/chargemode/pv_charging/limit/amount',
-        type: 'number',
-        fromMqtt: value => Number(value) / 1000,
-    },
-    {
-        controlStateId: 'pvChargingSoc',
-        mqttField: 'set/charge_template/chargemode/pv_charging/limit/soc',
-        type: 'number',
-    },
+    { controlStateId: 'instantChargingLimit', mqttField: 'instant_charging_limit', type: 'string' },
+    // openWB already publishes this in kWh (same as the read-only instantChargingAmount field) -
+    // no scaling needed here.
+    { controlStateId: 'instantChargingAmount', mqttField: 'instant_charging_limit_amount', type: 'number' },
+    { controlStateId: 'instantChargingSoc', mqttField: 'instant_charging_limit_soc', type: 'number' },
+    { controlStateId: 'pvChargingLimit', mqttField: 'pv_charging_limit', type: 'string' },
+    // Same already-in-kWh note as instantChargingAmount above.
+    { controlStateId: 'pvChargingAmount', mqttField: 'pv_charging_limit_amount', type: 'number' },
+    { controlStateId: 'pvChargingSoc', mqttField: 'pv_charging_limit_soc', type: 'number' },
     // setVehicle writes config.ev.
     { controlStateId: 'vehicle', mqttField: 'config/ev', type: 'number' },
 ];
@@ -525,7 +496,9 @@ export const PV_TOTAL_READ_FIELDS: ReadFieldDef[] = [
 /**
  * System-wide sum across all chargepoints - a singleton, not tied to any one chargepoint.<id>.
  * Lives under openWB/simpleAPI/chargepoint/total/<field> (flat, no "get/" prefix, unlike PV's
- * total). No monthly/yearly variant exists for this one, unlike PV's total.
+ * total). No monthly/yearly variant exists for this one, unlike PV's total - confirmed live
+ * (chargepoint/total only ever has exported/imported/power; chargepoints don't publish a
+ * monthly/yearly_exported topic for the daemon to aggregate from, unlike PV).
  */
 export const CHARGEPOINT_TOTAL_READ_FIELDS: ReadFieldDef[] = [
     num('power', 'power', 'Total charging power', 'value.power', 'W'),
