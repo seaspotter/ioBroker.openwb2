@@ -3,6 +3,7 @@ import type { ReadFieldDef } from './stateDefinitions';
 import {
     CHARGEPOINT_READ_FIELDS,
     CHARGEPOINT_CONTROL_FIELDS,
+    CHARGEPOINT_CONTROL_LIVE_FIELDS,
     COUNTER_READ_FIELDS,
     BATTERY_READ_FIELDS,
     PV_READ_FIELDS,
@@ -11,6 +12,7 @@ import {
     CONSUMER_CONTROL_FIELDS,
     coerceFieldValue,
     buildMqttFieldLookup,
+    buildControlLiveLookup,
     commonFromReadField,
     commonFromWriteField,
     scaleEnergyValue,
@@ -63,31 +65,37 @@ describe('buildMqttFieldLookup', () => {
     });
 
     it('maps pvChargingMinCurrent to the simpleAPI-published minimal_permanent_current topic', () => {
-        // Confirmed against simpleAPI_mqtt.py's _publish_charge_template_read_topics(): it
-        // republishes chargemode.pv_charging.min_current under "minimal_permanent_current"
-        // (matching the writable pvChargingMinCurrent control's naming), not
-        // "pv_charging_min_current".
+        // Confirmed against the daemon's _publish_charge_template_read_topics(): it republishes
+        // chargemode.pv_charging.min_current under "minimal_permanent_current" (matching the
+        // writable pvChargingMinCurrent control's naming), not "pv_charging_min_current".
         const lookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
         expect(lookup.get('minimal_permanent_current')?.stateId).to.equal('pvChargingMinCurrent');
     });
 
-    it('has no field at all for minCurrent, evseCurrent, evseSignaling, maxEvseCurrent or vehicleId', () => {
+    it('has no field at all for minCurrent, evseCurrent, evseSignaling, maxEvseCurrent, vehicleId or chargeTemplateName', () => {
         // minCurrent: no topic of its own anywhere, inside or outside openWB/simpleAPI - PHP derives
-        // it by branching on the active chargemode. The other four are confirmed-live, mapped
-        // fields that were dropped as genuinely not needed, not because they're unavailable.
-        const removedStateIds = ['minCurrent', 'evseCurrent', 'evseSignaling', 'maxEvseCurrent', 'vehicleId'];
+        // it by branching on the active chargemode. evseCurrent/evseSignaling/maxEvseCurrent/
+        // vehicleId are confirmed-live, mapped fields that were dropped as genuinely not needed, not
+        // because they're unavailable. chargeTemplateName has no live MQTT source at all (the
+        // daemon never mirrors set/charge_template/name) and no benefit to the user HTTP-only, so
+        // it was dropped rather than kept as an always-null state.
+        const removedStateIds = [
+            'minCurrent',
+            'evseCurrent',
+            'evseSignaling',
+            'maxEvseCurrent',
+            'vehicleId',
+            'chargeTemplateName',
+        ];
         const presentStateIds = CHARGEPOINT_READ_FIELDS.map(f => f.stateId);
         for (const stateId of removedStateIds) {
             expect(presentStateIds).to.not.include(stateId);
         }
     });
 
-    it('maps chargeTemplateName/instantChargingCurrent to the set/charge_template sub-tree, confirmed live under openWB/simpleAPI', () => {
+    it('maps instantChargingCurrent to the flat top-level mirror, confirmed live on firmware 2.4.0', () => {
         const lookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
-        expect(lookup.get('set/charge_template/name')?.stateId).to.equal('chargeTemplateName');
-        expect(lookup.get('set/charge_template/chargemode/instant_charging/current')?.stateId).to.equal(
-            'instantChargingCurrent',
-        );
+        expect(lookup.get('instant_charging_current')?.stateId).to.equal('instantChargingCurrent');
     });
 
     it('maps pvChargingLimit/Amount/Soc to their simpleAPI field names', () => {
@@ -108,6 +116,45 @@ describe('buildMqttFieldLookup', () => {
         expect(lookup.get('soc/timestamp')?.stateId).to.equal('socTimestamp');
         expect(lookup.has('soc')).to.equal(false);
         expect(lookup.has('soc_timestamp')).to.equal(false);
+    });
+});
+
+describe('buildControlLiveLookup', () => {
+    it('reuses the same flat topics as CHARGEPOINT_READ_FIELDS, not the dead nested set/charge_template/... path', () => {
+        const liveLookup = buildControlLiveLookup();
+        const readLookup = buildMqttFieldLookup(CHARGEPOINT_READ_FIELDS);
+        const sharedStateIds: Record<string, string> = {
+            instantChargingCurrent: 'instant_charging_current',
+            pvChargingMinSoc: 'minimal_pv_soc',
+            pvChargingMinCurrent: 'minimal_permanent_current',
+            instantChargingLimit: 'instant_charging_limit',
+            instantChargingSoc: 'instant_charging_limit_soc',
+            pvChargingLimit: 'pv_charging_limit',
+            pvChargingSoc: 'pv_charging_limit_soc',
+        };
+        for (const [controlStateId, mqttField] of Object.entries(sharedStateIds)) {
+            expect(liveLookup.get(mqttField)?.controlStateId, mqttField).to.equal(controlStateId);
+            expect(readLookup.has(mqttField), mqttField).to.equal(true);
+        }
+        for (const field of CHARGEPOINT_CONTROL_LIVE_FIELDS) {
+            expect(field.mqttField, field.controlStateId).to.not.include('set/charge_template');
+        }
+    });
+
+    it('maps chargemode from its internal wire value back to the control states enum', () => {
+        const field = CHARGEPOINT_CONTROL_LIVE_FIELDS.find(f => f.controlStateId === 'chargemode')!;
+        expect(field.fromMqtt!('pv_charging')).to.equal('pv');
+        expect(field.fromMqtt!('instant_charging')).to.equal('instant');
+        expect(field.fromMqtt!('eco_charging')).to.equal('eco');
+        expect(field.fromMqtt!('scheduled_charging')).to.equal('target');
+        expect(field.fromMqtt!('stop')).to.equal('stop');
+    });
+
+    it('reads instantChargingAmount/pvChargingAmount already in kWh - no Wh conversion needed anymore', () => {
+        for (const stateId of ['instantChargingAmount', 'pvChargingAmount']) {
+            const field = CHARGEPOINT_CONTROL_LIVE_FIELDS.find(f => f.controlStateId === stateId)!;
+            expect(field.fromMqtt, stateId).to.be.undefined;
+        }
     });
 });
 

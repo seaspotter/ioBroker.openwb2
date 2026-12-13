@@ -4,10 +4,8 @@
  */
 
 /**
- * Component types openWB/simpleAPI# publishes. IO is deliberately excluded: it has no
- * openWB/simpleAPI equivalent at all (simpleAPI_mqtt.py only subscribes to
- * bat/pv/chargepoint/counter+consumer, never io), so supporting it would mean reading the raw,
- * non-simpleAPI openWB/io/states/# namespace - out of scope until/unless that's added upstream.
+ * Component types this adapter reads. IO is deliberately excluded even though openWB/simpleAPI/io/#
+ * exists now (confirmed live) - out of scope for now, not a technical limitation.
  */
 export const COMPONENT_TYPES = ['chargepoint', 'counter', 'battery', 'pv', 'consumer'] as const;
 export type ComponentType = (typeof COMPONENT_TYPES)[number];

@@ -30,7 +30,7 @@ export const SIMPLE_API_SUBSCRIBE_FILTERS: string[] = (Object.keys(SIMPLE_API_TY
     type => `openWB/simpleAPI/${SIMPLE_API_TYPE_SEGMENT[type]}/+/#`,
 );
 
-/** Retained presence/version marker for the simpleAPI_mqtt.py daemon. */
+/** Retained presence/version marker for the simpleAPI daemon. */
 export const REVISION_TOPIC = 'openWB/simpleAPI/revision';
 
 /** Whether openWB's user management (broker roles) is active - readable anonymously. */

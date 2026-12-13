@@ -342,7 +342,7 @@ export class MqttReader {
 
     private handleMessage(topic: string, payload: string): void {
         if (topic === REVISION_TOPIC) {
-            this.log.debug(`simpleAPI_mqtt.py revision: ${payload}`);
+            this.log.debug(`simpleAPI daemon revision: ${payload}`);
             return;
         }
         if (topic === USER_MANAGEMENT_TOPIC) {
