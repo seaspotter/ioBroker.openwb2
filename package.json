@@ -46,7 +46,7 @@
     "@tsconfig/node24": "^24.0.6",
     "@types/iobroker": "npm:@iobroker/types@^8.0.0",
     "@types/node": "~24.19.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "react": "^19.3.0",
